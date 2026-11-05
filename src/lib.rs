@@ -38,6 +38,8 @@
 
 mod base64;
 mod ffi;
+mod output;
+mod call_codec;
 mod types;
 
 pub mod call;
@@ -93,7 +95,7 @@ pub const SMART_CONTRACT_MAINTENANCE_CONTRACT_ID: &str =
     "SCMgkjeFFnHPR7rr6AGqBp1FTm7YK67GiJrLcU159QeZxGk6d";
 
 /// The Treasury wallet address.
-pub const TREASURY_WALLET: &str = "6XD7kTqm4KuhGWniHGPh3vUE1uSobfVT3ZfveDdiE13j";
+pub const TREASURY_WALLET: &str = "4Yg2ZeYrzMjVBXvU2YWtuZ7CzWR9atnQCD35TQj1kKcH";
 
 /// Emit a log message from the contract. Visible in transaction results.
 pub fn emit(message: &str) {

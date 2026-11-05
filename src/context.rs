@@ -1,10 +1,7 @@
 use crate::ffi;
 
-fn ffi_read(call: unsafe extern "C" fn(*const u8) -> i32) -> String {
-    let mut buffer = Vec::with_capacity(0);
-    let target_pointer = buffer.as_mut_ptr();
-    let result_len = unsafe { call(target_pointer) } as usize;
-    unsafe { buffer.set_len(result_len) };
+fn ffi_read(call: unsafe extern "C" fn() -> i32) -> String {
+    let buffer = crate::output::read_output(|| unsafe { call() });
     String::from_utf8(buffer).unwrap()
 }
 

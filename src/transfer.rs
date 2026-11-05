@@ -29,17 +29,13 @@ pub enum Sender {
     },
 }
 
-fn result_bool(f: impl FnOnce(*const u8) -> i32) -> bool {
-    let mut buf = Vec::with_capacity(0);
-    let len = f(buf.as_mut_ptr()) as usize;
-    unsafe { buf.set_len(len) };
+fn result_bool(f: impl FnOnce() -> i32) -> bool {
+    let buf = crate::output::read_output(f);
     matches!(String::from_utf8(buf).as_deref(), Ok("OK"))
 }
 
-fn result_string(f: impl FnOnce(*const u8) -> i32) -> String {
-    let mut buf = Vec::with_capacity(0);
-    let len = f(buf.as_mut_ptr()) as usize;
-    unsafe { buf.set_len(len) };
+fn result_string(f: impl FnOnce() -> i32) -> String {
+    let buf = crate::output::read_output(f);
     String::from_utf8(buf).unwrap()
 }
 
@@ -53,26 +49,26 @@ pub fn send(token: &str, amount: &str, to: &str, sender: &Sender) -> bool {
     let dl = to.len() as i32;
 
     match sender {
-        Sender::Caller => result_bool(|tp| unsafe { ffi::transfer(t, tl, a, al, d, dl, tp) }),
-        Sender::Sc => result_bool(|tp| unsafe { ffi::send(t, tl, a, al, d, dl, tp) }),
-        Sender::Current => result_bool(|tp| unsafe { ffi::current_send(t, tl, a, al, d, dl, tp) }),
+        Sender::Caller => result_bool(|| unsafe { ffi::transfer(t, tl, a, al, d, dl) }),
+        Sender::Sc => result_bool(|| unsafe { ffi::send(t, tl, a, al, d, dl) }),
+        Sender::Current => result_bool(|| unsafe { ffi::current_send(t, tl, a, al, d, dl) }),
         Sender::Delegate { contract, instance } => {
             let w = query::contract_wallet(contract, instance.as_deref());
             let wp = w.as_ptr();
             let wl = w.len() as i32;
-            result_bool(|tp| unsafe { ffi::delegate_send(t, tl, a, al, d, dl, wp, wl, tp) })
+            result_bool(|| unsafe { ffi::delegate_send(t, tl, a, al, d, dl, wp, wl) })
         }
         Sender::Derived { seed } => {
             let w = wallet::derive(seed);
             let wp = w.as_ptr();
             let wl = w.len() as i32;
-            result_bool(|tp| unsafe { ffi::derived_send(t, tl, a, al, d, dl, wp, wl, tp) })
+            result_bool(|| unsafe { ffi::derived_send(t, tl, a, al, d, dl, wp, wl) })
         }
         Sender::DerivedCurrent { seed } => {
             let w = wallet::derive_current(seed);
             let wp = w.as_ptr();
             let wl = w.len() as i32;
-            result_bool(|tp| unsafe { ffi::derived_current_send(t, tl, a, al, d, dl, wp, wl, tp) })
+            result_bool(|| unsafe { ffi::derived_current_send(t, tl, a, al, d, dl, wp, wl) })
         }
         Sender::DerivedDelegate {
             seed,
@@ -87,8 +83,8 @@ pub fn send(token: &str, amount: &str, to: &str, sender: &Sender) -> bool {
             let inst = instance.as_deref().unwrap_or("1");
             let ip = inst.as_ptr();
             let il = inst.len() as i32;
-            result_bool(|tp| unsafe {
-                ffi::derived_delegate_send(t, tl, a, al, d, dl, wp, wl, c, cl, ip, il, tp)
+            result_bool(|| unsafe {
+                ffi::derived_delegate_send(t, tl, a, al, d, dl, wp, wl, c, cl, ip, il)
             })
         }
     }
@@ -117,36 +113,34 @@ pub fn send_multi(
 
     match sender {
         Sender::Caller => {
-            result_bool(|tp| unsafe { ffi::transfer_multi(t, tl, ia, ial, aj, ajl, dj, djl, tp) })
+            result_bool(|| unsafe { ffi::transfer_multi(t, tl, ia, ial, aj, ajl, dj, djl) })
         }
-        Sender::Sc => {
-            result_bool(|tp| unsafe { ffi::send_multi(t, tl, ia, ial, aj, ajl, dj, djl, tp) })
+        Sender::Sc => result_bool(|| unsafe { ffi::send_multi(t, tl, ia, ial, aj, ajl, dj, djl) }),
+        Sender::Current => {
+            result_bool(|| unsafe { ffi::current_send_multi(t, tl, ia, ial, aj, ajl, dj, djl) })
         }
-        Sender::Current => result_bool(|tp| unsafe {
-            ffi::current_send_multi(t, tl, ia, ial, aj, ajl, dj, djl, tp)
-        }),
         Sender::Delegate { contract, instance } => {
             let w = query::contract_wallet(contract, instance.as_deref());
             let wp = w.as_ptr();
             let wl = w.len() as i32;
-            result_bool(|tp| unsafe {
-                ffi::delegate_send_multi(t, tl, ia, ial, aj, ajl, dj, djl, wp, wl, tp)
+            result_bool(|| unsafe {
+                ffi::delegate_send_multi(t, tl, ia, ial, aj, ajl, dj, djl, wp, wl)
             })
         }
         Sender::Derived { seed } => {
             let w = wallet::derive(seed);
             let wp = w.as_ptr();
             let wl = w.len() as i32;
-            result_bool(|tp| unsafe {
-                ffi::derived_send_multi(t, tl, ia, ial, aj, ajl, dj, djl, wp, wl, tp)
+            result_bool(|| unsafe {
+                ffi::derived_send_multi(t, tl, ia, ial, aj, ajl, dj, djl, wp, wl)
             })
         }
         Sender::DerivedCurrent { seed } => {
             let w = wallet::derive_current(seed);
             let wp = w.as_ptr();
             let wl = w.len() as i32;
-            result_bool(|tp| unsafe {
-                ffi::derived_current_send_multi(t, tl, ia, ial, aj, ajl, dj, djl, wp, wl, tp)
+            result_bool(|| unsafe {
+                ffi::derived_current_send_multi(t, tl, ia, ial, aj, ajl, dj, djl, wp, wl)
             })
         }
         Sender::DerivedDelegate {
@@ -162,9 +156,9 @@ pub fn send_multi(
             let inst = instance.as_deref().unwrap_or("1");
             let ip = inst.as_ptr();
             let il = inst.len() as i32;
-            result_bool(|tp| unsafe {
+            result_bool(|| unsafe {
                 ffi::derived_delegate_send_multi(
-                    t, tl, ia, ial, aj, ajl, dj, djl, wp, wl, c, cl, ip, il, tp,
+                    t, tl, ia, ial, aj, ajl, dj, djl, wp, wl, c, cl, ip, il,
                 )
             })
         }
@@ -177,26 +171,26 @@ pub fn send_all(to: &str, sender: &Sender) -> String {
     let dl = to.len() as i32;
 
     match sender {
-        Sender::Caller => result_string(|tp| unsafe { ffi::transfer_all(d, dl, tp) }),
-        Sender::Sc => result_string(|tp| unsafe { ffi::send_all(d, dl, tp) }),
-        Sender::Current => result_string(|tp| unsafe { ffi::current_send_all(d, dl, tp) }),
+        Sender::Caller => result_string(|| unsafe { ffi::transfer_all(d, dl) }),
+        Sender::Sc => result_string(|| unsafe { ffi::send_all(d, dl) }),
+        Sender::Current => result_string(|| unsafe { ffi::current_send_all(d, dl) }),
         Sender::Delegate { contract, instance } => {
             let w = query::contract_wallet(contract, instance.as_deref());
             let wp = w.as_ptr();
             let wl = w.len() as i32;
-            result_string(|tp| unsafe { ffi::delegate_send_all(d, dl, wp, wl, tp) })
+            result_string(|| unsafe { ffi::delegate_send_all(d, dl, wp, wl) })
         }
         Sender::Derived { seed } => {
             let w = wallet::derive(seed);
             let wp = w.as_ptr();
             let wl = w.len() as i32;
-            result_string(|tp| unsafe { ffi::derived_send_all(d, dl, wp, wl, tp) })
+            result_string(|| unsafe { ffi::derived_send_all(d, dl, wp, wl) })
         }
         Sender::DerivedCurrent { seed } => {
             let w = wallet::derive_current(seed);
             let wp = w.as_ptr();
             let wl = w.len() as i32;
-            result_string(|tp| unsafe { ffi::derived_current_send_all(d, dl, wp, wl, tp) })
+            result_string(|| unsafe { ffi::derived_current_send_all(d, dl, wp, wl) })
         }
         Sender::DerivedDelegate {
             seed,
@@ -211,8 +205,8 @@ pub fn send_all(to: &str, sender: &Sender) -> String {
             let inst = instance.as_deref().unwrap_or("1");
             let ip = inst.as_ptr();
             let il = inst.len() as i32;
-            result_string(|tp| unsafe {
-                ffi::derived_delegate_send_all(d, dl, wp, wl, c, cl, ip, il, tp)
+            result_string(|| unsafe {
+                ffi::derived_delegate_send_all(d, dl, wp, wl, c, cl, ip, il)
             })
         }
     }
@@ -229,25 +223,25 @@ pub fn deposit(token: &str, amount: &str, into: &Sender) -> bool {
 
     match into {
         Sender::Caller => false,
-        Sender::Sc => result_bool(|tp| unsafe { ffi::hold(t, tl, a, al, tp) }),
-        Sender::Current => result_bool(|tp| unsafe { ffi::current_hold(t, tl, a, al, tp) }),
+        Sender::Sc => result_bool(|| unsafe { ffi::hold(t, tl, a, al) }),
+        Sender::Current => result_bool(|| unsafe { ffi::current_hold(t, tl, a, al) }),
         Sender::Delegate { contract, instance } => {
             let w = query::contract_wallet(contract, instance.as_deref());
             let wp = w.as_ptr();
             let wl = w.len() as i32;
-            result_bool(|tp| unsafe { ffi::delegate_hold(t, tl, a, al, wp, wl, tp) })
+            result_bool(|| unsafe { ffi::delegate_hold(t, tl, a, al, wp, wl) })
         }
         Sender::Derived { seed } => {
             let w = wallet::derive(seed);
             let wp = w.as_ptr();
             let wl = w.len() as i32;
-            result_bool(|tp| unsafe { ffi::derived_hold(t, tl, a, al, wp, wl, tp) })
+            result_bool(|| unsafe { ffi::derived_hold(t, tl, a, al, wp, wl) })
         }
         Sender::DerivedCurrent { seed } => {
             let w = wallet::derive_current(seed);
             let wp = w.as_ptr();
             let wl = w.len() as i32;
-            result_bool(|tp| unsafe { ffi::derived_current_hold(t, tl, a, al, wp, wl, tp) })
+            result_bool(|| unsafe { ffi::derived_current_hold(t, tl, a, al, wp, wl) })
         }
         Sender::DerivedDelegate {
             seed,
@@ -262,8 +256,8 @@ pub fn deposit(token: &str, amount: &str, into: &Sender) -> bool {
             let inst = instance.as_deref().unwrap_or("1");
             let ip = inst.as_ptr();
             let il = inst.len() as i32;
-            result_bool(|tp| unsafe {
-                ffi::derived_delegate_hold(t, tl, a, al, wp, wl, c, cl, ip, il, tp)
+            result_bool(|| unsafe {
+                ffi::derived_delegate_hold(t, tl, a, al, wp, wl, c, cl, ip, il)
             })
         }
     }
@@ -287,13 +281,13 @@ pub fn mint(token: &str, amount: &str, to: &str, sender: &Sender) -> bool {
     let dl = to.len() as i32;
 
     match sender {
-        Sender::Sc => result_bool(|tp| unsafe { ffi::mint(t, tl, a, al, d, dl, tp) }),
-        Sender::Current => result_bool(|tp| unsafe { ffi::current_mint(t, tl, a, al, d, dl, tp) }),
+        Sender::Sc => result_bool(|| unsafe { ffi::mint(t, tl, a, al, d, dl) }),
+        Sender::Current => result_bool(|| unsafe { ffi::current_mint(t, tl, a, al, d, dl) }),
         Sender::Delegate { contract, instance } => {
             let w = query::contract_wallet(contract, instance.as_deref());
             let wp = w.as_ptr();
             let wl = w.len() as i32;
-            result_bool(|tp| unsafe { ffi::delegate_mint(t, tl, a, al, d, dl, wp, wl, tp) })
+            result_bool(|| unsafe { ffi::delegate_mint(t, tl, a, al, d, dl, wp, wl) })
         }
         _ => false,
     }

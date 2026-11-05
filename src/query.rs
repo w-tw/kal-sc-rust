@@ -1,33 +1,18 @@
 use crate::ffi;
 
-fn ffi_query_one(
-    arg: &str,
-    call: unsafe extern "C" fn(*const u8, i32, *const u8) -> i32,
-) -> String {
-    let mut buffer = Vec::with_capacity(0);
-    let target = buffer.as_mut_ptr();
-    let len = unsafe { call(arg.as_ptr(), arg.len() as i32, target) } as usize;
-    unsafe { buffer.set_len(len) };
+fn ffi_query_one(arg: &str, call: unsafe extern "C" fn(*const u8, i32) -> i32) -> String {
+    let buffer = crate::output::read_output(|| unsafe { call(arg.as_ptr(), arg.len() as i32) });
     String::from_utf8(buffer).unwrap()
 }
 
 fn ffi_query_two(
     a: &str,
     b: &str,
-    call: unsafe extern "C" fn(*const u8, i32, *const u8, i32, *const u8) -> i32,
+    call: unsafe extern "C" fn(*const u8, i32, *const u8, i32) -> i32,
 ) -> String {
-    let mut buffer = Vec::with_capacity(0);
-    let target = buffer.as_mut_ptr();
-    let len = unsafe {
-        call(
-            a.as_ptr(),
-            a.len() as i32,
-            b.as_ptr(),
-            b.len() as i32,
-            target,
-        )
-    } as usize;
-    unsafe { buffer.set_len(len) };
+    let buffer = crate::output::read_output(|| unsafe {
+        call(a.as_ptr(), a.len() as i32, b.as_ptr(), b.len() as i32)
+    });
     String::from_utf8(buffer).unwrap()
 }
 

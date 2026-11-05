@@ -14,13 +14,10 @@ fn ffi_call(
         i32,
         *const u8,
         i32,
-        *const u8,
     ) -> i32,
 ) -> Vec<String> {
-    let joined = params.join("##");
-    let mut buffer = Vec::with_capacity(0);
-    let target = buffer.as_mut_ptr();
-    let len = unsafe {
+    let encoded = crate::call_codec::encode_params(params);
+    let buffer = crate::output::read_output(|| unsafe {
         call(
             contract.as_ptr(),
             contract.len() as i32,
@@ -28,17 +25,11 @@ fn ffi_call(
             instance.len() as i32,
             function.as_ptr(),
             function.len() as i32,
-            joined.as_ptr(),
-            joined.len() as i32,
-            target,
+            encoded.as_ptr(),
+            encoded.len() as i32,
         )
-    } as usize;
-    unsafe { buffer.set_len(len) };
-    let res = String::from_utf8(buffer).unwrap();
-    res.split("[res]")
-        .filter(|s| !s.is_empty())
-        .map(|s| s.trim_end_matches("[end]").to_string())
-        .collect()
+    });
+    crate::call_codec::decode_results(&buffer)
 }
 
 /// Call a function on another smart contract.

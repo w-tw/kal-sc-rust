@@ -46,6 +46,22 @@ You will also need the WASM target:
 rustup target add wasm32-unknown-unknown
 ```
 
+## Validator compatibility
+
+Version 0.1.3 requires a validator that exposes `native_functions_v2`.
+Output-producing operations run once and return their exact result length.
+The SDK checks the length, allocates initialized storage, and consumes the
+pending bytes with `output_copy`; it never retries the operation to size a
+buffer. Each result is limited to 16 MiB, and the validator also limits total
+pending output across nested calls.
+
+Validators retain the original `native_functions` imports for existing Wasm
+contracts. Rebuild contracts with this SDK to use the owned output protocol;
+there is no fallback to the original output ABI. Nested `call` and
+`delegatecall` arguments and results use counted, length-prefixed UTF-8 strings,
+so empty values and `##`, `[res]`, or `[end]` inside a string remain literal.
+The encoded parameter vector is limited to 65,536 bytes.
+
 ## Hello contract
 
 ```rust

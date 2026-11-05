@@ -1,10 +1,7 @@
 use crate::ffi;
 
-fn ffi_derive(seed: &str, call: unsafe extern "C" fn(*const u8, i32, *const u8) -> i32) -> String {
-    let mut buffer = Vec::with_capacity(0);
-    let target = buffer.as_mut_ptr();
-    let len = unsafe { call(seed.as_ptr(), seed.len() as i32, target) } as usize;
-    unsafe { buffer.set_len(len) };
+fn ffi_derive(seed: &str, call: unsafe extern "C" fn(*const u8, i32) -> i32) -> String {
+    let buffer = crate::output::read_output(|| unsafe { call(seed.as_ptr(), seed.len() as i32) });
     String::from_utf8(buffer).unwrap()
 }
 
@@ -25,9 +22,7 @@ pub fn derive_current(seed: &str) -> String {
 /// `instance` defaults to `"1"` if not provided.
 pub fn derive_delegate(seed: &str, contract: &str, instance: Option<&str>) -> String {
     let inst = instance.unwrap_or("1");
-    let mut buffer = Vec::with_capacity(0);
-    let target = buffer.as_mut_ptr();
-    let len = unsafe {
+    let buffer = crate::output::read_output(|| unsafe {
         ffi::derive_wallet_delegate(
             seed.as_ptr(),
             seed.len() as i32,
@@ -35,10 +30,8 @@ pub fn derive_delegate(seed: &str, contract: &str, instance: Option<&str>) -> St
             contract.len() as i32,
             inst.as_ptr(),
             inst.len() as i32,
-            target,
         )
-    } as usize;
-    unsafe { buffer.set_len(len) };
+    });
     String::from_utf8(buffer).unwrap()
 }
 

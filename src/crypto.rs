@@ -3,18 +3,14 @@ use crate::ffi;
 fn ffi_hash(data: &[u8], hash_type: &str) -> String {
     let data_pointer = data.as_ptr();
     let data_length = data.len() as i32;
-    let mut buffer = Vec::with_capacity(0);
-    let target_pointer = buffer.as_mut_ptr();
-    let result_len = unsafe {
+    let buffer = crate::output::read_output(|| unsafe {
         ffi::hash(
             data_pointer,
             data_length,
             hash_type.as_ptr(),
             hash_type.len() as i32,
-            target_pointer,
         )
-    } as usize;
-    unsafe { buffer.set_len(result_len) };
+    });
     String::from_utf8(buffer).unwrap()
 }
 
@@ -59,9 +55,7 @@ pub fn verify_signature(message: &str, signature: &str, public_key: &str) -> boo
     let signature_length = signature.len() as i32;
     let public_key_pointer = public_key.as_bytes().as_ptr();
     let public_key_length = public_key.len() as i32;
-    let mut buffer = Vec::with_capacity(0);
-    let target_pointer = buffer.as_mut_ptr();
-    let result_len = unsafe {
+    let buffer = crate::output::read_output(|| unsafe {
         ffi::verify_signature(
             message_pointer,
             message_length,
@@ -69,10 +63,8 @@ pub fn verify_signature(message: &str, signature: &str, public_key: &str) -> boo
             signature_length,
             public_key_pointer,
             public_key_length,
-            target_pointer,
         )
-    } as usize;
-    unsafe { buffer.set_len(result_len) };
+    });
     String::from_utf8(buffer).unwrap() == "true"
 }
 

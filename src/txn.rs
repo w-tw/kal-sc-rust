@@ -22,16 +22,9 @@ fn serialize<T: Serialize>(txn: &T) -> String {
 pub(crate) fn send_to_network(network_txn: NetworkTXN) -> bool {
     let serialized = serialize(&network_txn);
 
-    let mut buffer = Vec::with_capacity(0);
-    let result_len = unsafe {
-        ffi::submit_txn(
-            serialized.as_bytes().as_ptr(),
-            serialized.len() as i32,
-            buffer.as_mut_ptr(),
-        )
-    } as usize;
-
-    unsafe { buffer.set_len(result_len) };
+    let buffer = crate::output::read_output(|| unsafe {
+        ffi::submit_txn(serialized.as_bytes().as_ptr(), serialized.len() as i32)
+    });
 
     match String::from_utf8(buffer) {
         Ok(res) => res.trim() == "OK",

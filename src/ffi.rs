@@ -39,6 +39,14 @@ extern "C" {
 #[link(wasm_import_module = "native_functions_v2")]
 extern "C" {
     pub fn submit_txn(payload_pointer: *const u8, payload_length: i32) -> i32;
+    pub fn submit_txn_with_fee_limit(
+        payload_pointer: *const u8,
+        payload_length: i32,
+        fee_asset_pointer: *const u8,
+        fee_asset_length: i32,
+        max_fee_pointer: *const u8,
+        max_fee_length: i32,
+    ) -> i32;
     pub fn retrieve_state(key_pointer: *const u8, key_length: i32) -> i32;
     pub fn delegate_retrieve_state(
         key_pointer: *const u8,
@@ -147,6 +155,90 @@ extern "C" {
         sc_instance: *const u8,
         sc_instance_length: i32,
     ) -> i32;
+    pub fn send_with_fee_limit(
+        contract_id: *const u8,
+        contract_id_length: i32,
+        amount: *const u8,
+        amount_length: i32,
+        address: *const u8,
+        address_length: i32,
+        fee_asset: *const u8,
+        fee_asset_length: i32,
+        max_fee: *const u8,
+        max_fee_length: i32,
+    ) -> i32;
+    pub fn current_send_with_fee_limit(
+        contract_id: *const u8,
+        contract_id_length: i32,
+        amount: *const u8,
+        amount_length: i32,
+        address: *const u8,
+        address_length: i32,
+        fee_asset: *const u8,
+        fee_asset_length: i32,
+        max_fee: *const u8,
+        max_fee_length: i32,
+    ) -> i32;
+    pub fn delegate_send_with_fee_limit(
+        contract_id: *const u8,
+        contract_id_length: i32,
+        amount: *const u8,
+        amount_length: i32,
+        address: *const u8,
+        address_length: i32,
+        sc_wallet: *const u8,
+        sc_wallet_length: i32,
+        fee_asset: *const u8,
+        fee_asset_length: i32,
+        max_fee: *const u8,
+        max_fee_length: i32,
+    ) -> i32;
+    pub fn derived_send_with_fee_limit(
+        contract_id: *const u8,
+        contract_id_length: i32,
+        amount: *const u8,
+        amount_length: i32,
+        address: *const u8,
+        address_length: i32,
+        derived_wallet: *const u8,
+        derived_wallet_length: i32,
+        fee_asset: *const u8,
+        fee_asset_length: i32,
+        max_fee: *const u8,
+        max_fee_length: i32,
+    ) -> i32;
+    pub fn derived_current_send_with_fee_limit(
+        contract_id: *const u8,
+        contract_id_length: i32,
+        amount: *const u8,
+        amount_length: i32,
+        address: *const u8,
+        address_length: i32,
+        derived_wallet: *const u8,
+        derived_wallet_length: i32,
+        fee_asset: *const u8,
+        fee_asset_length: i32,
+        max_fee: *const u8,
+        max_fee_length: i32,
+    ) -> i32;
+    pub fn derived_delegate_send_with_fee_limit(
+        contract_id: *const u8,
+        contract_id_length: i32,
+        amount: *const u8,
+        amount_length: i32,
+        address: *const u8,
+        address_length: i32,
+        derived_wallet: *const u8,
+        derived_wallet_length: i32,
+        sc_contract: *const u8,
+        sc_contract_length: i32,
+        sc_instance: *const u8,
+        sc_instance_length: i32,
+        fee_asset: *const u8,
+        fee_asset_length: i32,
+        max_fee: *const u8,
+        max_fee_length: i32,
+    ) -> i32;
     pub fn transfer_multi(
         contract_id: *const u8,
         contract_id_length: i32,
@@ -229,6 +321,102 @@ extern "C" {
         sc_instance: *const u8,
         sc_instance_length: i32,
     ) -> i32;
+    pub fn send_multi_with_fee_limit(
+        contract_id: *const u8,
+        contract_id_length: i32,
+        input_amounts: *const u8,
+        input_amounts_length: i32,
+        amounts: *const u8,
+        amounts_length: i32,
+        addresses: *const u8,
+        addresses_length: i32,
+        fee_asset: *const u8,
+        fee_asset_length: i32,
+        max_fee: *const u8,
+        max_fee_length: i32,
+    ) -> i32;
+    pub fn current_send_multi_with_fee_limit(
+        contract_id: *const u8,
+        contract_id_length: i32,
+        input_amounts: *const u8,
+        input_amounts_length: i32,
+        amounts: *const u8,
+        amounts_length: i32,
+        addresses: *const u8,
+        addresses_length: i32,
+        fee_asset: *const u8,
+        fee_asset_length: i32,
+        max_fee: *const u8,
+        max_fee_length: i32,
+    ) -> i32;
+    pub fn delegate_send_multi_with_fee_limit(
+        contract_id: *const u8,
+        contract_id_length: i32,
+        input_amounts: *const u8,
+        input_amounts_length: i32,
+        amounts: *const u8,
+        amounts_length: i32,
+        addresses: *const u8,
+        addresses_length: i32,
+        sc_wallet: *const u8,
+        sc_wallet_length: i32,
+        fee_asset: *const u8,
+        fee_asset_length: i32,
+        max_fee: *const u8,
+        max_fee_length: i32,
+    ) -> i32;
+    pub fn derived_send_multi_with_fee_limit(
+        contract_id: *const u8,
+        contract_id_length: i32,
+        input_amounts: *const u8,
+        input_amounts_length: i32,
+        amounts: *const u8,
+        amounts_length: i32,
+        addresses: *const u8,
+        addresses_length: i32,
+        derived_wallet: *const u8,
+        derived_wallet_length: i32,
+        fee_asset: *const u8,
+        fee_asset_length: i32,
+        max_fee: *const u8,
+        max_fee_length: i32,
+    ) -> i32;
+    pub fn derived_current_send_multi_with_fee_limit(
+        contract_id: *const u8,
+        contract_id_length: i32,
+        input_amounts: *const u8,
+        input_amounts_length: i32,
+        amounts: *const u8,
+        amounts_length: i32,
+        addresses: *const u8,
+        addresses_length: i32,
+        derived_wallet: *const u8,
+        derived_wallet_length: i32,
+        fee_asset: *const u8,
+        fee_asset_length: i32,
+        max_fee: *const u8,
+        max_fee_length: i32,
+    ) -> i32;
+    pub fn derived_delegate_send_multi_with_fee_limit(
+        contract_id: *const u8,
+        contract_id_length: i32,
+        input_amounts: *const u8,
+        input_amounts_length: i32,
+        amounts: *const u8,
+        amounts_length: i32,
+        addresses: *const u8,
+        addresses_length: i32,
+        derived_wallet: *const u8,
+        derived_wallet_length: i32,
+        sc_contract: *const u8,
+        sc_contract_length: i32,
+        sc_instance: *const u8,
+        sc_instance_length: i32,
+        fee_asset: *const u8,
+        fee_asset_length: i32,
+        max_fee: *const u8,
+        max_fee_length: i32,
+    ) -> i32;
     pub fn transfer_all(address: *const u8, address_length: i32) -> i32;
     pub fn send_all(address: *const u8, address_length: i32) -> i32;
     pub fn current_send_all(address: *const u8, address_length: i32) -> i32;
@@ -259,6 +447,66 @@ extern "C" {
         sc_contract_length: i32,
         sc_instance: *const u8,
         sc_instance_length: i32,
+    ) -> i32;
+    pub fn send_all_with_fee_limit(
+        address: *const u8,
+        address_length: i32,
+        fee_asset: *const u8,
+        fee_asset_length: i32,
+        max_fee: *const u8,
+        max_fee_length: i32,
+    ) -> i32;
+    pub fn current_send_all_with_fee_limit(
+        address: *const u8,
+        address_length: i32,
+        fee_asset: *const u8,
+        fee_asset_length: i32,
+        max_fee: *const u8,
+        max_fee_length: i32,
+    ) -> i32;
+    pub fn delegate_send_all_with_fee_limit(
+        address: *const u8,
+        address_length: i32,
+        sc_wallet: *const u8,
+        sc_wallet_length: i32,
+        fee_asset: *const u8,
+        fee_asset_length: i32,
+        max_fee: *const u8,
+        max_fee_length: i32,
+    ) -> i32;
+    pub fn derived_send_all_with_fee_limit(
+        address: *const u8,
+        address_length: i32,
+        derived_wallet: *const u8,
+        derived_wallet_length: i32,
+        fee_asset: *const u8,
+        fee_asset_length: i32,
+        max_fee: *const u8,
+        max_fee_length: i32,
+    ) -> i32;
+    pub fn derived_current_send_all_with_fee_limit(
+        address: *const u8,
+        address_length: i32,
+        derived_wallet: *const u8,
+        derived_wallet_length: i32,
+        fee_asset: *const u8,
+        fee_asset_length: i32,
+        max_fee: *const u8,
+        max_fee_length: i32,
+    ) -> i32;
+    pub fn derived_delegate_send_all_with_fee_limit(
+        address: *const u8,
+        address_length: i32,
+        derived_wallet: *const u8,
+        derived_wallet_length: i32,
+        sc_contract: *const u8,
+        sc_contract_length: i32,
+        sc_instance: *const u8,
+        sc_instance_length: i32,
+        fee_asset: *const u8,
+        fee_asset_length: i32,
+        max_fee: *const u8,
+        max_fee_length: i32,
     ) -> i32;
     pub fn hold(
         contract_id: *const u8,
@@ -356,9 +604,32 @@ extern "C" {
         public_key_pointer: *const u8,
         public_key_length: i32,
     ) -> i32;
+    pub fn verify_signature_v2(
+        address_pointer: *const u8,
+        address_length: i32,
+        algorithm: i32,
+        message_pointer: *const u8,
+        message_length: i32,
+        signature_pointer: *const u8,
+        signature_length: i32,
+    ) -> i32;
+    pub fn verify_multisig(
+        address_pointer: *const u8,
+        address_length: i32,
+        message_pointer: *const u8,
+        message_length: i32,
+        signatures_pointer: *const u8,
+        signatures_length: i32,
+    ) -> i32;
     pub fn wallet_balance(
         contract_name_pointer: *const u8,
         contract_name_length: i32,
+        wallet_pointer: *const u8,
+        wallet_length: i32,
+    ) -> i32;
+    pub fn sbt_holder(
+        contract_id_pointer: *const u8,
+        contract_id_length: i32,
         wallet_pointer: *const u8,
         wallet_length: i32,
     ) -> i32;
@@ -423,6 +694,16 @@ mod stubs {
     }
 
     pub unsafe extern "C" fn submit_txn(_: *const u8, _: i32) -> i32 {
+        panic!("{}", MSG)
+    }
+    pub unsafe extern "C" fn submit_txn_with_fee_limit(
+        _: *const u8,
+        _: i32,
+        _: *const u8,
+        _: i32,
+        _: *const u8,
+        _: i32,
+    ) -> i32 {
         panic!("{}", MSG)
     }
 
@@ -597,6 +878,102 @@ mod stubs {
     ) -> i32 {
         panic!("{}", MSG)
     }
+    pub unsafe extern "C" fn send_with_fee_limit(
+        _: *const u8,
+        _: i32,
+        _: *const u8,
+        _: i32,
+        _: *const u8,
+        _: i32,
+        _: *const u8,
+        _: i32,
+        _: *const u8,
+        _: i32,
+    ) -> i32 {
+        panic!("{}", MSG)
+    }
+    pub unsafe extern "C" fn current_send_with_fee_limit(
+        _: *const u8,
+        _: i32,
+        _: *const u8,
+        _: i32,
+        _: *const u8,
+        _: i32,
+        _: *const u8,
+        _: i32,
+        _: *const u8,
+        _: i32,
+    ) -> i32 {
+        panic!("{}", MSG)
+    }
+    pub unsafe extern "C" fn delegate_send_with_fee_limit(
+        _: *const u8,
+        _: i32,
+        _: *const u8,
+        _: i32,
+        _: *const u8,
+        _: i32,
+        _: *const u8,
+        _: i32,
+        _: *const u8,
+        _: i32,
+        _: *const u8,
+        _: i32,
+    ) -> i32 {
+        panic!("{}", MSG)
+    }
+    pub unsafe extern "C" fn derived_send_with_fee_limit(
+        _: *const u8,
+        _: i32,
+        _: *const u8,
+        _: i32,
+        _: *const u8,
+        _: i32,
+        _: *const u8,
+        _: i32,
+        _: *const u8,
+        _: i32,
+        _: *const u8,
+        _: i32,
+    ) -> i32 {
+        panic!("{}", MSG)
+    }
+    pub unsafe extern "C" fn derived_current_send_with_fee_limit(
+        _: *const u8,
+        _: i32,
+        _: *const u8,
+        _: i32,
+        _: *const u8,
+        _: i32,
+        _: *const u8,
+        _: i32,
+        _: *const u8,
+        _: i32,
+        _: *const u8,
+        _: i32,
+    ) -> i32 {
+        panic!("{}", MSG)
+    }
+    pub unsafe extern "C" fn derived_delegate_send_with_fee_limit(
+        _: *const u8,
+        _: i32,
+        _: *const u8,
+        _: i32,
+        _: *const u8,
+        _: i32,
+        _: *const u8,
+        _: i32,
+        _: *const u8,
+        _: i32,
+        _: *const u8,
+        _: i32,
+        _: *const u8,
+        _: i32,
+        _: *const u8,
+        _: i32,
+    ) -> i32 {
+        panic!("{}", MSG)
+    }
 
     pub unsafe extern "C" fn transfer_multi(
         _: *const u8,
@@ -694,6 +1071,114 @@ mod stubs {
     ) -> i32 {
         panic!("{}", MSG)
     }
+    pub unsafe extern "C" fn send_multi_with_fee_limit(
+        _: *const u8,
+        _: i32,
+        _: *const u8,
+        _: i32,
+        _: *const u8,
+        _: i32,
+        _: *const u8,
+        _: i32,
+        _: *const u8,
+        _: i32,
+        _: *const u8,
+        _: i32,
+    ) -> i32 {
+        panic!("{}", MSG)
+    }
+    pub unsafe extern "C" fn current_send_multi_with_fee_limit(
+        _: *const u8,
+        _: i32,
+        _: *const u8,
+        _: i32,
+        _: *const u8,
+        _: i32,
+        _: *const u8,
+        _: i32,
+        _: *const u8,
+        _: i32,
+        _: *const u8,
+        _: i32,
+    ) -> i32 {
+        panic!("{}", MSG)
+    }
+    pub unsafe extern "C" fn delegate_send_multi_with_fee_limit(
+        _: *const u8,
+        _: i32,
+        _: *const u8,
+        _: i32,
+        _: *const u8,
+        _: i32,
+        _: *const u8,
+        _: i32,
+        _: *const u8,
+        _: i32,
+        _: *const u8,
+        _: i32,
+        _: *const u8,
+        _: i32,
+    ) -> i32 {
+        panic!("{}", MSG)
+    }
+    pub unsafe extern "C" fn derived_send_multi_with_fee_limit(
+        _: *const u8,
+        _: i32,
+        _: *const u8,
+        _: i32,
+        _: *const u8,
+        _: i32,
+        _: *const u8,
+        _: i32,
+        _: *const u8,
+        _: i32,
+        _: *const u8,
+        _: i32,
+        _: *const u8,
+        _: i32,
+    ) -> i32 {
+        panic!("{}", MSG)
+    }
+    pub unsafe extern "C" fn derived_current_send_multi_with_fee_limit(
+        _: *const u8,
+        _: i32,
+        _: *const u8,
+        _: i32,
+        _: *const u8,
+        _: i32,
+        _: *const u8,
+        _: i32,
+        _: *const u8,
+        _: i32,
+        _: *const u8,
+        _: i32,
+        _: *const u8,
+        _: i32,
+    ) -> i32 {
+        panic!("{}", MSG)
+    }
+    pub unsafe extern "C" fn derived_delegate_send_multi_with_fee_limit(
+        _: *const u8,
+        _: i32,
+        _: *const u8,
+        _: i32,
+        _: *const u8,
+        _: i32,
+        _: *const u8,
+        _: i32,
+        _: *const u8,
+        _: i32,
+        _: *const u8,
+        _: i32,
+        _: *const u8,
+        _: i32,
+        _: *const u8,
+        _: i32,
+        _: *const u8,
+        _: i32,
+    ) -> i32 {
+        panic!("{}", MSG)
+    }
 
     pub unsafe extern "C" fn transfer_all(_: *const u8, _: i32) -> i32 {
         panic!("{}", MSG)
@@ -719,6 +1204,78 @@ mod stubs {
         panic!("{}", MSG)
     }
     pub unsafe extern "C" fn derived_delegate_send_all(
+        _: *const u8,
+        _: i32,
+        _: *const u8,
+        _: i32,
+        _: *const u8,
+        _: i32,
+        _: *const u8,
+        _: i32,
+    ) -> i32 {
+        panic!("{}", MSG)
+    }
+    pub unsafe extern "C" fn send_all_with_fee_limit(
+        _: *const u8,
+        _: i32,
+        _: *const u8,
+        _: i32,
+        _: *const u8,
+        _: i32,
+    ) -> i32 {
+        panic!("{}", MSG)
+    }
+    pub unsafe extern "C" fn current_send_all_with_fee_limit(
+        _: *const u8,
+        _: i32,
+        _: *const u8,
+        _: i32,
+        _: *const u8,
+        _: i32,
+    ) -> i32 {
+        panic!("{}", MSG)
+    }
+    pub unsafe extern "C" fn delegate_send_all_with_fee_limit(
+        _: *const u8,
+        _: i32,
+        _: *const u8,
+        _: i32,
+        _: *const u8,
+        _: i32,
+        _: *const u8,
+        _: i32,
+    ) -> i32 {
+        panic!("{}", MSG)
+    }
+    pub unsafe extern "C" fn derived_send_all_with_fee_limit(
+        _: *const u8,
+        _: i32,
+        _: *const u8,
+        _: i32,
+        _: *const u8,
+        _: i32,
+        _: *const u8,
+        _: i32,
+    ) -> i32 {
+        panic!("{}", MSG)
+    }
+    pub unsafe extern "C" fn derived_current_send_all_with_fee_limit(
+        _: *const u8,
+        _: i32,
+        _: *const u8,
+        _: i32,
+        _: *const u8,
+        _: i32,
+        _: *const u8,
+        _: i32,
+    ) -> i32 {
+        panic!("{}", MSG)
+    }
+    pub unsafe extern "C" fn derived_delegate_send_all_with_fee_limit(
+        _: *const u8,
+        _: i32,
+        _: *const u8,
+        _: i32,
         _: *const u8,
         _: i32,
         _: *const u8,
@@ -853,8 +1410,32 @@ mod stubs {
     ) -> i32 {
         panic!("{}", MSG)
     }
+    pub unsafe extern "C" fn verify_signature_v2(
+        _: *const u8,
+        _: i32,
+        _: i32,
+        _: *const u8,
+        _: i32,
+        _: *const u8,
+        _: i32,
+    ) -> i32 {
+        panic!("{}", MSG)
+    }
+    pub unsafe extern "C" fn verify_multisig(
+        _: *const u8,
+        _: i32,
+        _: *const u8,
+        _: i32,
+        _: *const u8,
+        _: i32,
+    ) -> i32 {
+        panic!("{}", MSG)
+    }
 
     pub unsafe extern "C" fn wallet_balance(_: *const u8, _: i32, _: *const u8, _: i32) -> i32 {
+        panic!("{}", MSG)
+    }
+    pub unsafe extern "C" fn sbt_holder(_: *const u8, _: i32, _: *const u8, _: i32) -> i32 {
         panic!("{}", MSG)
     }
     pub unsafe extern "C" fn wallet_tokens(_: *const u8, _: i32) -> i32 {

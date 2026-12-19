@@ -26,7 +26,7 @@
 //! - [`txn`] — submit raw network transactions
 //! - [`wallet`] — derive wallets owned by this contract
 //! - [`context`] — read the current frame: sender, block time, contract identity
-//! - [`crypto`] — hashing primitives: `sha256`, `sha512`, `blake3`, `shake`
+//! - [`crypto`] — hashing and PQC/multisig verification: `sha256`, `sha512`, `blake3`, `shake`, `verify_signature_v2`, `verify_multisig`
 //!
 //! # Non-WASM targets
 //!
@@ -51,6 +51,7 @@ pub mod transfer;
 pub mod txn;
 pub mod wallet;
 
+pub use crypto::{KeyAlgorithm, MultisigWitness};
 pub use types::*;
 
 #[allow(unused_imports)]
@@ -93,6 +94,28 @@ pub const BRIDGE_GUARDIANS_CONTRACT_ID: &str =
 /// The Smart Contract Maintenance contract identifier.
 pub const SMART_CONTRACT_MAINTENANCE_CONTRACT_ID: &str =
     "SCMgkjeFFnHPR7rr6AGqBp1FTm7YK67GiJrLcU159QeZxGk6d";
+
+/// The CirculatingSupply contract identifier.
+pub const CIRCULATING_SUPPLY_CONTRACT_ID: &str =
+    "C1RBWAEi3bjiee1ZxAbabXdWuHPsQeZBrYrreQSZHbWagtjs9";
+
+/// The DEX contract identifier.
+pub const DEX_CONTRACT_ID: &str = "DEXG3Etux2kjrbtZ6dDRxBqw17F7hStzNirq4Qsk8RPLiXu3J";
+
+/// The KPI contract identifier.
+pub const KPI_CONTRACT_ID: &str = "KP1xVGU2Q8W6qoEnrFLHvqXPXQ62BDjL9wnvXJCcGMRJNWpry";
+
+/// The NetworkFee contract identifier.
+pub const NETWORK_FEE_CONTRACT_ID: &str = "FEE27v2aT2uDicx8HNkkpttf3Znr6HZxjmCCQhW716741PNBx";
+
+/// The Staking contract identifier.
+pub const STAKING_CONTRACT_ID: &str = "STKgAuXdciiLpvGDWrkaNYyacDAsPZP4D9LQRiVfAxMZtenu3";
+
+/// The Emergency contract identifier.
+pub const EMERGENCY_CONTRACT_ID: &str = "EMG5xoA5iNYJ8rkcmFpMBmf7JDqkjp54DbEMQqXW8Y9Bnc8kq";
+
+/// The AlgoPolicy contract identifier.
+pub const ALGOPOLICY_CONTRACT_ID: &str = "ALGR9Dsp8xJD9vfkbZ4TNBA2SYAWGH2Zg99v9tv8XS3JynfYs";
 
 /// The Treasury wallet address.
 pub const TREASURY_WALLET: &str = "4Yg2ZeYrzMjVBXvU2YWtuZ7CzWR9atnQCD35TQj1kKcH";

@@ -30,6 +30,13 @@ the other core network contracts are exported alongside it:
 | `BRIDGE_TOKENS_CONTRACT_ID`   | BridgeTokens    |
 | `BRIDGE_GUARDIANS_CONTRACT_ID`| BridgeGuardians |
 | `SMART_CONTRACT_MAINTENANCE_CONTRACT_ID` | Smart Contract Maintenance |
+| `CIRCULATING_SUPPLY_CONTRACT_ID` | CirculatingSupply |
+| `DEX_CONTRACT_ID`             | DEX             |
+| `KPI_CONTRACT_ID`             | KPI             |
+| `NETWORK_FEE_CONTRACT_ID`     | NetworkFee      |
+| `STAKING_CONTRACT_ID`         | Staking         |
+| `EMERGENCY_CONTRACT_ID`       | Emergency       |
+| `ALGOPOLICY_CONTRACT_ID`      | AlgoPolicy      |
 
 The Treasury wallet address is exported as `TREASURY_WALLET`.
 
@@ -61,6 +68,34 @@ there is no fallback to the original output ABI. Nested `call` and
 `delegatecall` arguments and results use counted, length-prefixed UTF-8 strings,
 so empty values and `##`, `[res]`, or `[end]` inside a string remain literal.
 The encoded parameter vector is limited to 65,536 bytes.
+
+### Multi-PQC & Multisig verification (`crypto`)
+
+`kal-sc` exposes `crypto::{KeyAlgorithm, MultisigWitness, encode_multisig_witnesses, verify_signature_v2, verify_multisig}` (with `KeyAlgorithm` and `MultisigWitness` also re-exported at the crate root) backed by `native_functions_v2`:
+
+- `KeyAlgorithm` covers all 9 PQC schemes (`1..=9`): `FnDsa512`, `FnDsa1024`, `MlDsa44`, `MlDsa65`, `MlDsa87`, `SlhDsaSha2_128s`, `SlhDsaSha2_192s`, `SlhDsaSha2_128f`, `SlhDsaSha2_256s`.
+- `verify_signature_v2(address, algorithm, message, signature)` takes **raw** `message` bytes (not hex), accepts either exact raw signature bytes or exact ASCII hex (`2 * algorithm.signature_len()`), and returns `false` if the algorithm is retired via `retired_algos` or the wallet/slot is missing. **Validator quirk:** `address` is treated as raw bytes *only* when `address.len() == 32`; wider canonical raw addresses (`64/128/256/512/1126` bytes) must be passed Base58-encoded.
+- `verify_multisig(address, message, witnesses_payload)` takes canonical raw (`32/64/128/256/512` bytes, or `1126` with the low 7 bits (`0x7f`) of the last byte cleared — last byte `0x00` or `0x80`) or UTF-8 Base58 `address`, **raw** `message` bytes, and a payload framed by `encode_multisig_witnesses`. Witnesses must contain **raw binary signatures only** (no hex), be ordered **strictly ascending** by decoded raw member address with no duplicates, obey `retired_algos`, and stay within `MAX_MULTISIG_WITNESSES` (`128`), `MAX_MULTISIG_CPU_WEIGHT` (`128`), and `MAX_MULTISIG_AUTH_BYTES` (`512 KiB`).
+
+### Contract fee-limit wrappers
+
+Fee-bearing sends from contract-owned wallets require an explicit contract fee cap via the `*_with_fee_limit` wrappers (legacy `send*` and `txn::coin` remain fee-free-only for contract wallets and reject fee-bearing transfers with `Contract fee not authorized`):
+
+- `transfer::send_with_fee_limit(token, amount, to, sender, fee_asset, max_fee)`
+- `transfer::send_multi_with_fee_limit(token, input_amount, amounts, to, sender, fee_asset, max_fee)`
+- `transfer::send_all_with_fee_limit(to, sender, fee_asset, max_fee)` (cumulative `max_fee` across all attempted sweep children)
+- `transfer::burn_with_fee_limit(token, amount, sender, fee_asset, max_fee)`
+- `txn::coin_with_fee_limit(txn, sender, fee_asset, max_fee)` (wraps `submit_txn_with_fee_limit`)
+
+`fee_asset` is the expected fee asset contract ID and `max_fee` is the maximum contract fee in that asset's raw units (`uint256` decimal string); invalid values trap execution. For `Sender::Caller` there is no `*_with_fee_limit` host import, so the `transfer::*_with_fee_limit` helpers delegate to `transfer` / `transfer_multi` / `transfer_all` and remain governed by the caller's signed per-execution allowance checks.
+
+### Breaking Postcard wire changes (crate version remains `0.1.3`)
+
+Rebuild contracts targeting updated validators; `Cargo.toml` remains at version `0.1.3` for now:
+
+- `PublicKey` is now a 1-based Postcard enum: `1 = Wallet(String)`, `2 = Governance(String)`, `3 = SmartContract(String)`, `4 = ParentContract(String)`. Discriminant `0` and values `>= 5` are rejected.
+- `GovernanceType::Granular = 5` and `Governance.voting_ratio: Vec<VotingInstrumentRatio>` were added (`fast_quorum` remains as a deprecated positional slot).
+- `InstrumentContractTXN.vanity_nonce: u64` was appended (defaults to `0`).
 
 ## Hello contract
 
@@ -96,14 +131,14 @@ deploy to the Kalvora Network.
 
 | Module       | Purpose                                                                   |
 |--------------|---------------------------------------------------------------------------|
-| `transfer`   | Move tokens: `send`, `send_multi`, `send_all`, `deposit`, `burn`, `mint`. |
+| `transfer`   | Move tokens: `send`, `send_multi`, `send_all`, `deposit`, `burn`, `mint`, and `*_with_fee_limit` variants. |
 | `state`      | Persist data: `save`, `load`, `clear`, `exists`, scoped by `Target`.      |
 | `query`      | Read network state: balances, token metadata, contract existence, etc.    |
 | `call`       | Invoke other contracts: `execute` (context-switch) or `delegate`.         |
-| `txn`        | Submit raw network transactions (`CoinTXN`, `MintTXN`, contract create).  |
+| `txn`        | Submit raw network transactions (`CoinTXN`, `MintTXN`, contract create, `coin_with_fee_limit`). |
 | `wallet`     | Derive wallets owned by this contract (`derive`, `derive_delegate`, …).   |
 | `context`    | Read the current frame: sender, block time, contract identity, etc.      |
-| `crypto`     | Hashing primitives: `sha256`, `sha512`, `blake3`, `shake`.                |
+| `crypto`     | Hashing (`sha256`, `sha512`, `blake3`, `shake`) and PQC/multisig verification (`verify_signature_v2`, `verify_multisig`). |
 
 Top-level helpers:
 
@@ -245,9 +280,9 @@ let new_contract = InstrumentContractTXN {
 txn::contract(&new_contract, TxnSender::Current);
 ```
 
-`PublicKey::sc(name, instance)` populates `smart_contract_auth` with the
-string `"sc_<name>_<instance>"`, which is the format the network uses to
-identify a smart contract as a restricted-key holder.
+`PublicKey::sc(name, instance)` returns
+`PublicKey::SmartContract("sc_<name>_<instance>")`, which is the format the
+network uses to identify a smart contract as a restricted-key holder.
 
 ## Targets and builds
 

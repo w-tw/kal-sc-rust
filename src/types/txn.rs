@@ -196,6 +196,8 @@ pub struct InstrumentContractTXN {
     pub kyc_status: bool,
     pub immutable_kyc_status: bool,
     pub max_supply_release: Vec<MaxSupplyRelease>,
+    /// Optional nonce used for vanity contract-ID derivation. Defaults to `0`.
+    pub vanity_nonce: u64,
 }
 
 #[derive(Serialize, Deserialize, Debug, Clone, Default)]
@@ -224,10 +226,18 @@ pub enum ContractType {
     Sbt,
 }
 
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Default)]
+pub struct VotingInstrumentRatio {
+    pub contract_id: String,
+    pub numerator: u64,
+    pub denominator: u64,
+}
+
 #[derive(Serialize, Deserialize, Debug, Clone, Default)]
 pub struct Governance {
     pub governance_type: GovernanceType,
     pub regular_quorum: u32,
+    /// Deprecated positional slot retained for Postcard wire compatibility.
     pub fast_quorum: Option<u32>,
     pub voting_instrument: Vec<String>,
     pub threshold: u32,
@@ -239,6 +249,7 @@ pub struct Governance {
     pub stage_length: Vec<Stage>,
     pub start_timestamp: Option<ProtoTimestamp>,
     pub max_approved: Option<u32>,
+    pub voting_ratio: Vec<VotingInstrumentRatio>,
 }
 
 #[derive(Serialize, Deserialize, Debug, Clone, Default)]
@@ -264,48 +275,167 @@ pub struct RestrictedKey {
     pub key_weight: u32,
 }
 
-#[derive(Serialize, Deserialize, Debug, Clone, Default)]
-pub struct PublicKey {
-    /// Base58-encoded single public key (e.g. `"A_c_7kdro2TE..."`).
-    pub single: String,
-    pub multi: Option<MultiKey>,
-    /// Smart-contract auth identifier in the form `"sc_<contract>_<instance>"`,
-    /// e.g. `"sc_sc_test_proxy_1"`. Used to identify a smart contract as a
-    /// restricted-key holder.
-    pub smart_contract_auth: Option<String>,
-    /// Governance auth identifier.
-    pub governance_auth: Option<String>,
+/// Contract grant / authorization identity matching the validator's
+/// `GrantIdentity`-tagged `PublicKey` Postcard layout.
+///
+/// On the wire (Postcard), discriminants are **1-based**:
+/// - `1` = [`PublicKey::Wallet`] (Base58-encoded wallet address)
+/// - `2` = [`PublicKey::Governance`] (e.g. `"gov_<contract_id>"`)
+/// - `3` = [`PublicKey::SmartContract`] (e.g. `"sc_<contract>_<instance>"`)
+/// - `4` = [`PublicKey::ParentContract`] (parent contract ID)
+///
+/// Discriminant `0` and values `>= 5` are rejected on deserialization.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum PublicKey {
+    /// Base58-encoded wallet address (wire discriminant `1`).
+    Wallet(String),
+    /// Governance auth identifier, e.g. `"gov_<contract_id>"` (wire discriminant `2`).
+    Governance(String),
+    /// Smart-contract auth identifier, e.g. `"sc_<contract>_<instance>"` (wire discriminant `3`).
+    SmartContract(String),
+    /// Parent-contract identifier (wire discriminant `4`).
+    ParentContract(String),
 }
 
-impl PublicKey {
-    /// Build a `PublicKey` that authorizes a smart contract, identified by
-    /// its `name` and optional `instance` (defaults to `"1"`).
-    ///
-    /// Equivalent to populating `smart_contract_auth` with the string
-    /// returned by [`crate::wallet::sc_auth`] and leaving all other fields
-    /// at their defaults.
-    pub fn sc(contract: &str, instance: Option<&str>) -> Self {
-        let inst = instance.unwrap_or("1");
-        PublicKey {
-            smart_contract_auth: Some(format!("sc_{contract}_{inst}")),
-            ..Default::default()
+impl Default for PublicKey {
+    fn default() -> Self {
+        Self::Wallet(String::new())
+    }
+}
+
+const PUBLIC_KEY_VARIANTS: &[&str] = &["Wallet", "Governance", "SmartContract", "ParentContract"];
+
+impl Serialize for PublicKey {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        match self {
+            Self::Wallet(value) => {
+                serializer.serialize_newtype_variant("PublicKey", 1, "Wallet", value)
+            }
+            Self::Governance(value) => {
+                serializer.serialize_newtype_variant("PublicKey", 2, "Governance", value)
+            }
+            Self::SmartContract(value) => {
+                serializer.serialize_newtype_variant("PublicKey", 3, "SmartContract", value)
+            }
+            Self::ParentContract(value) => {
+                serializer.serialize_newtype_variant("PublicKey", 4, "ParentContract", value)
+            }
         }
     }
 }
 
-#[derive(Serialize, Deserialize, Debug, Clone, Default)]
-pub struct MultiKey {
-    /// Base58-encoded public keys, with class prefix (e.g. `"c1_<key>"`).
-    pub public_keys: Vec<String>,
-    pub signatures: Vec<Vec<u8>>,
-    pub multi_patterns: Vec<MultiPatterns>,
-    pub hash_tokens: Vec<String>,
+impl<'de> Deserialize<'de> for PublicKey {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        if !deserializer.is_human_readable() {
+            struct BinaryPublicKeyVisitor;
+            impl<'de> serde::de::Visitor<'de> for BinaryPublicKeyVisitor {
+                type Value = PublicKey;
+
+                fn expecting(&self, formatter: &mut std::fmt::Formatter) -> std::fmt::Result {
+                    formatter.write_str("a 1-based PublicKey discriminant (1..=4) followed by a string")
+                }
+
+                fn visit_seq<A: serde::de::SeqAccess<'de>>(self, mut seq: A) -> Result<PublicKey, A::Error> {
+                    let tag: u32 = seq
+                        .next_element()?
+                        .ok_or_else(|| serde::de::Error::invalid_length(0, &self))?;
+                    if !(1..=4).contains(&tag) {
+                        return Err(serde::de::Error::custom(
+                            "invalid PublicKey discriminant (expected 1..=4)",
+                        ));
+                    }
+                    let value: String = seq
+                        .next_element()?
+                        .ok_or_else(|| serde::de::Error::invalid_length(1, &self))?;
+                    Ok(match tag {
+                        1 => PublicKey::Wallet(value),
+                        2 => PublicKey::Governance(value),
+                        3 => PublicKey::SmartContract(value),
+                        4 => PublicKey::ParentContract(value),
+                        _ => unreachable!(),
+                    })
+                }
+            }
+            return deserializer.deserialize_tuple(2, BinaryPublicKeyVisitor);
+        }
+
+        #[derive(Clone, Copy)]
+        enum Variant {
+            Wallet,
+            Governance,
+            SmartContract,
+            ParentContract,
+        }
+
+        struct VariantVisitor;
+        impl<'de> serde::de::Visitor<'de> for VariantVisitor {
+            type Value = Variant;
+
+            fn expecting(&self, formatter: &mut std::fmt::Formatter) -> std::fmt::Result {
+                formatter.write_str("a PublicKey variant (Wallet, Governance, SmartContract, or ParentContract)")
+            }
+
+            fn visit_u64<E: serde::de::Error>(self, value: u64) -> Result<Variant, E> {
+                match value {
+                    1 => Ok(Variant::Wallet),
+                    2 => Ok(Variant::Governance),
+                    3 => Ok(Variant::SmartContract),
+                    4 => Ok(Variant::ParentContract),
+                    _ => Err(E::custom("invalid PublicKey discriminant (expected 1..=4)")),
+                }
+            }
+
+            fn visit_str<E: serde::de::Error>(self, value: &str) -> Result<Variant, E> {
+                match value {
+                    "Wallet" => Ok(Variant::Wallet),
+                    "Governance" => Ok(Variant::Governance),
+                    "SmartContract" => Ok(Variant::SmartContract),
+                    "ParentContract" => Ok(Variant::ParentContract),
+                    _ => Err(E::custom("unknown PublicKey variant")),
+                }
+            }
+        }
+
+        impl<'de> Deserialize<'de> for Variant {
+            fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+                deserializer.deserialize_identifier(VariantVisitor)
+            }
+        }
+
+        struct PublicKeyVisitor;
+        impl<'de> serde::de::Visitor<'de> for PublicKeyVisitor {
+            type Value = PublicKey;
+
+            fn expecting(&self, formatter: &mut std::fmt::Formatter) -> std::fmt::Result {
+                formatter.write_str("a PublicKey enum")
+            }
+
+            fn visit_enum<A: serde::de::EnumAccess<'de>>(self, data: A) -> Result<PublicKey, A::Error> {
+                let (variant, access) = data.variant::<Variant>()?;
+                let value = serde::de::VariantAccess::newtype_variant::<String>(access)?;
+                Ok(match variant {
+                    Variant::Wallet => PublicKey::Wallet(value),
+                    Variant::Governance => PublicKey::Governance(value),
+                    Variant::SmartContract => PublicKey::SmartContract(value),
+                    Variant::ParentContract => PublicKey::ParentContract(value),
+                })
+            }
+        }
+
+        deserializer.deserialize_enum("PublicKey", PUBLIC_KEY_VARIANTS, PublicKeyVisitor)
+    }
 }
 
-#[derive(Serialize, Deserialize, Debug, Clone, Default)]
-pub struct MultiPatterns {
-    pub class: Vec<u32>,
-    pub required: Vec<u32>,
+impl PublicKey {
+    /// Build a [`PublicKey::SmartContract`] authorizing a smart contract,
+    /// identified by its `contract` name and optional `instance` (defaults to `"1"`).
+    ///
+    /// Uses the same `"sc_<contract>_<instance>"` format returned by
+    /// [`crate::wallet::sc_auth`].
+    pub fn sc(contract: &str, instance: Option<&str>) -> Self {
+        let inst = instance.unwrap_or("1");
+        PublicKey::SmartContract(format!("sc_{contract}_{inst}"))
+    }
 }
 
 #[derive(Serialize, Deserialize, Debug, Clone, Default)]
@@ -366,6 +496,7 @@ pub enum GovernanceType {
     Cycle,
     Staggered,
     Remove,
+    Granular,
 }
 
 #[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -385,10 +516,10 @@ pub enum ProposalPeriod {
 ///
 /// # Address / key fields
 ///
-/// Every wallet address or public key in this transaction — including
-/// `output_transfers[i].wallet_address` and `auth.public_key[i].single` — is
-/// passed as a base58 `String`. The network decodes it on its side. Raw
-/// binary fields (signatures, hashes) stay as `Vec<u8>`.
+/// Every wallet address or identity string in this transaction — including
+/// `output_transfers[i].wallet_address` and `auth.public_key[i]` wallet
+/// variants — is passed as a base58 `String`. The network decodes it on its
+/// side. Raw binary fields (signatures, hashes) stay as `Vec<u8>`.
 #[derive(Serialize, Deserialize, Debug, Clone, Default)]
 pub struct CoinTXN {
     pub contract_id: String,
@@ -454,4 +585,121 @@ pub struct MintTXN {
     pub amount: String,
     /// Base58-encoded recipient wallet address.
     pub recipient_address: String,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn public_key_postcard_one_based_discriminants() {
+        let cases = [
+            (1u8, PublicKey::Wallet("WALLET".to_string()), "WALLET"),
+            (2u8, PublicKey::Governance("gov_ID".to_string()), "gov_ID"),
+            (3u8, PublicKey::SmartContract("sc_foo_1".to_string()), "sc_foo_1"),
+            (4u8, PublicKey::ParentContract("PARENT".to_string()), "PARENT"),
+        ];
+        for (tag, key, value) in cases {
+            let bytes = postcard::to_allocvec(&key).unwrap();
+            let mut expected = vec![tag, value.len() as u8];
+            expected.extend_from_slice(value.as_bytes());
+            assert_eq!(bytes, expected);
+            let decoded: PublicKey = postcard::from_bytes(&bytes).unwrap();
+            assert_eq!(decoded, key);
+        }
+
+        // Helper matches SmartContract variant.
+        assert_eq!(
+            PublicKey::sc("demo", None),
+            PublicKey::SmartContract("sc_demo_1".to_string())
+        );
+        assert_eq!(
+            PublicKey::sc("demo", Some("2")),
+            PublicKey::SmartContract("sc_demo_2".to_string())
+        );
+
+        // Reject out-of-range discriminants (0 and >= 5).
+        assert!(postcard::from_bytes::<PublicKey>(&[0, 1, b'X']).is_err());
+        assert!(postcard::from_bytes::<PublicKey>(&[5, 1, b'X']).is_err());
+        assert!(postcard::from_bytes::<PublicKey>(&[0]).is_err());
+    }
+
+    #[test]
+    fn governance_granular_and_voting_ratio_round_trip() {
+        assert_eq!(
+            postcard::to_allocvec(&GovernanceType::Granular).unwrap(),
+            vec![5]
+        );
+        let gov = Governance {
+            governance_type: GovernanceType::Granular,
+            regular_quorum: 10,
+            fast_quorum: None,
+            voting_instrument: vec!["KAL".to_string()],
+            threshold: 51,
+            chicken_dinner: Some(false),
+            allow_multi: true,
+            voting_period: Some(7),
+            allowed_proposal_instrument: vec!["KAL".to_string()],
+            proposal_period: Some(ProposalPeriod::Days),
+            stage_length: vec![],
+            start_timestamp: None,
+            max_approved: None,
+            voting_ratio: vec![VotingInstrumentRatio {
+                contract_id: "TOK".to_string(),
+                numerator: 1_000_000_000_000_000_000,
+                denominator: 10,
+            }],
+        };
+        let bytes = postcard::to_allocvec(&gov).unwrap();
+        let decoded: Governance = postcard::from_bytes(&bytes).unwrap();
+        assert_eq!(decoded.governance_type, GovernanceType::Granular);
+        assert_eq!(decoded.fast_quorum, None);
+        assert_eq!(decoded.voting_ratio, gov.voting_ratio);
+    }
+
+    #[test]
+    fn instrument_contract_includes_trailing_vanity_nonce() {
+        let txn = InstrumentContractTXN {
+            contract_version: 1,
+            symbol: "S".to_string(),
+            name: "N".to_string(),
+            ..Default::default()
+        };
+        let bytes = postcard::to_allocvec(&txn).unwrap();
+        assert_eq!(
+            bytes,
+            vec![
+                1, 1, b'S', 1, b'N', 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+            ]
+        );
+
+        let mut with_nonce = txn.clone();
+        with_nonce.vanity_nonce = 42;
+        let nonce_bytes = postcard::to_allocvec(&with_nonce).unwrap();
+        assert_eq!(nonce_bytes.last().copied(), Some(42));
+        let decoded: InstrumentContractTXN = postcard::from_bytes(&nonce_bytes).unwrap();
+        assert_eq!(decoded.vanity_nonce, 42);
+    }
+
+    #[test]
+    fn restricted_key_uses_one_based_public_key_default() {
+        let key = RestrictedKey {
+            update_contract: true,
+            transfer: true,
+            mint: true,
+            vote: true,
+            propose: true,
+            compliance: true,
+            expense_ratio: true,
+            revoke: true,
+            key_weight: 5,
+            ..Default::default()
+        };
+        // PublicKey::Wallet("") => [1, 0], retained inert global slot [0],
+        // eight grant bools, key_weight 5.
+        assert_eq!(
+            postcard::to_allocvec(&key).unwrap(),
+            vec![1, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 5]
+        );
+    }
 }

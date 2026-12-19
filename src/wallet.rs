@@ -39,8 +39,9 @@ pub fn derive_delegate(seed: &str, contract: &str, instance: Option<&str>) -> St
 ///
 /// The network identifies a smart contract as a restricted-key holder using
 /// the string `"sc_<contract_name>_<instance>"`. Use this helper when
-/// populating `PublicKey::smart_contract_auth` on a `RestrictedKey` — it's
-/// purely a client-side string-build, no host call is made.
+/// constructing [`crate::PublicKey::SmartContract`] on a `RestrictedKey`
+/// (or use [`crate::PublicKey::sc`]) — it's purely a client-side string-build,
+/// no host call is made.
 ///
 /// `instance` defaults to `"1"` if not provided.
 ///

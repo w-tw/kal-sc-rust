@@ -21,6 +21,11 @@ pub fn wallet_balance(token: &str, wallet: &str) -> String {
     ffi_query_two(token, wallet, ffi::wallet_balance)
 }
 
+/// Whether this wallet holds an active item issued by the given SBT contract.
+pub fn sbt_holder(contract_id: &str, wallet: &str) -> bool {
+    ffi_query_two(contract_id, wallet, ffi::sbt_holder) == "true"
+}
+
 /// List all tokens held by a wallet.
 pub fn wallet_tokens(wallet: &str) -> Vec<String> {
     let res = ffi_query_one(wallet, ffi::wallet_tokens);
@@ -66,7 +71,8 @@ pub fn token_symbol(contract_id: &str) -> String {
 pub struct ValidatorInfo {
     /// The wallet belongs to a currently registered validator.
     pub is_validator: bool,
-    /// The validator is online and has sent a heartbeat within the last 500 blocks.
+    /// The validator is online and has sent a heartbeat within the last 2 hours
+    /// (`VALIDATOR_HEARTBEAT_WINDOW_SECONDS = 7200`).
     pub online: bool,
     /// Always `false` until slashing is tracked on the network.
     pub slashed: bool,

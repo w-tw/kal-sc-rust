@@ -44,7 +44,7 @@ The Treasury wallet address is exported as `TREASURY_WALLET`.
 
 ```toml
 [dependencies]
-kal-sc = "0.1"
+kal-sc = "0.2"
 ```
 
 You will also need the WASM target:
@@ -55,7 +55,7 @@ rustup target add wasm32-unknown-unknown
 
 ## Validator compatibility
 
-Version 0.1.3 requires a validator that exposes `native_functions_v2`.
+Version 0.2.0 requires a validator that exposes `native_functions_v2`.
 Output-producing operations run once and return their exact result length.
 The SDK checks the length, allocates initialized storage, and consumes the
 pending bytes with `output_copy`; it never retries the operation to size a
@@ -89,9 +89,9 @@ Fee-bearing sends from contract-owned wallets require an explicit contract fee c
 
 `fee_asset` is the expected fee asset contract ID and `max_fee` is the maximum contract fee in that asset's raw units (`uint256` decimal string); invalid values trap execution. For `Sender::Caller` there is no `*_with_fee_limit` host import, so the `transfer::*_with_fee_limit` helpers delegate to `transfer` / `transfer_multi` / `transfer_all` and remain governed by the caller's signed per-execution allowance checks.
 
-### Breaking Postcard wire changes (crate version remains `0.1.3`)
+### Breaking Postcard wire changes (0.2.0)
 
-Rebuild contracts targeting updated validators; `Cargo.toml` remains at version `0.1.3` for now:
+Rebuild contracts targeting updated validators:
 
 - `PublicKey` is now a 1-based Postcard enum: `1 = Wallet(String)`, `2 = Governance(String)`, `3 = SmartContract(String)`, `4 = ParentContract(String)`. Discriminant `0` and values `>= 5` are rejected.
 - `GovernanceType::Granular = 5` and `Governance.voting_ratio: Vec<VotingInstrumentRatio>` were added (`fast_quorum` remains as a deprecated positional slot).
